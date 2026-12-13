@@ -38,7 +38,7 @@ internal sealed class FirmwareUpdater
             .ToList();
 
         var selectedAsset = SelectStandardFirmwareAsset(assets, tag)
-            ?? throw new InvalidOperationException("Latest release does not contain a standard .uf2 firmware asset.");
+            ?? throw new InvalidOperationException(AppStrings.NoStandardFirmwareAsset);
 
         return new FirmwareRelease(tag, htmlUrl, selectedAsset, channel, repository);
     }
@@ -89,13 +89,13 @@ internal sealed class FirmwareUpdater
 
     public async Task<FirmwareDownloadResult> DownloadLatestAsync(FirmwareReleaseChannel channel, IProgress<string>? progress = null, CancellationToken cancellationToken = default)
     {
-        progress?.Report("Checking latest release...");
+        progress?.Report(AppStrings.CheckingLatestRelease);
         var release = await GetLatestReleaseAsync(channel, cancellationToken).ConfigureAwait(false);
 
-        progress?.Report($"Downloading {release.Asset.Name}...");
+        progress?.Report(AppStrings.Downloading(release.Asset.Name));
         var downloadPath = GetDownloadPath(release);
         await DownloadFileAsync(release.Asset.DownloadUrl, downloadPath, cancellationToken).ConfigureAwait(false);
-        progress?.Report($"Downloaded to {downloadPath}.");
+        progress?.Report(AppStrings.DownloadedTo(downloadPath));
 
         return new FirmwareDownloadResult(release, downloadPath);
     }
@@ -112,17 +112,17 @@ internal sealed class FirmwareUpdater
     {
         if (string.IsNullOrWhiteSpace(firmwarePath))
         {
-            throw new ArgumentException("Firmware path is empty.", nameof(firmwarePath));
+            throw new ArgumentException(AppStrings.FirmwarePathEmpty, nameof(firmwarePath));
         }
 
         if (!File.Exists(firmwarePath))
         {
-            throw new FileNotFoundException("Firmware file was not found.", firmwarePath);
+            throw new FileNotFoundException(AppStrings.FirmwareFileNotFound, firmwarePath);
         }
 
         if (!firmwarePath.EndsWith(".uf2", StringComparison.OrdinalIgnoreCase))
         {
-            throw new InvalidOperationException("Please select a .uf2 firmware file.");
+            throw new InvalidOperationException(AppStrings.SelectUf2File);
         }
 
         return await InstallFirmwareFileAsync(firmwarePath, Path.GetFileName(firmwarePath), progress, cancellationToken).ConfigureAwait(false);
@@ -130,30 +130,30 @@ internal sealed class FirmwareUpdater
 
     public async Task EnterBootloaderOnlyAsync(IProgress<string>? progress = null, CancellationToken cancellationToken = default)
     {
-        progress?.Report("Requesting UF2 bootloader...");
+        progress?.Report(AppStrings.RequestingBootloader);
         await client.EnterBootloaderAsync().ConfigureAwait(false);
 
-        progress?.Report("Waiting for UF2 drive...");
+        progress?.Report(AppStrings.WaitingForUf2Drive);
         _ = await WaitForUf2DriveAsync(TimeSpan.FromSeconds(30), cancellationToken).ConfigureAwait(false)
-            ?? throw new InvalidOperationException("UF2 bootloader drive was not detected. This firmware may not support bootloader entry yet.");
+            ?? throw new InvalidOperationException(AppStrings.Uf2DriveNotDetected);
 
-        progress?.Report("UF2 bootloader drive detected.");
+        progress?.Report(AppStrings.Uf2DriveDetected);
     }
 
     private async Task<string> InstallFirmwareFileAsync(string firmwarePath, string fileName, IProgress<string>? progress, CancellationToken cancellationToken)
     {
-        progress?.Report("Requesting UF2 bootloader...");
+        progress?.Report(AppStrings.RequestingBootloader);
         await client.EnterBootloaderAsync().ConfigureAwait(false);
 
-        progress?.Report("Waiting for UF2 drive...");
+        progress?.Report(AppStrings.WaitingForUf2Drive);
         var drive = await WaitForUf2DriveAsync(TimeSpan.FromSeconds(30), cancellationToken).ConfigureAwait(false)
-            ?? throw new InvalidOperationException("UF2 bootloader drive was not detected. This firmware may not support bootloader entry yet.");
+            ?? throw new InvalidOperationException(AppStrings.Uf2DriveNotDetected);
 
-        progress?.Report($"Copying firmware to {drive.Name}...");
+        progress?.Report(AppStrings.CopyingFirmwareTo(drive.Name));
         var destination = Path.Combine(drive.RootDirectory.FullName, fileName);
         await Task.Run(() => File.Copy(firmwarePath, destination, overwrite: true), cancellationToken).ConfigureAwait(false);
 
-        progress?.Report("Firmware copied. Waiting for device reboot...");
+        progress?.Report(AppStrings.FirmwareCopiedWaiting);
         await Task.Delay(TimeSpan.FromSeconds(3), cancellationToken).ConfigureAwait(false);
 
         return destination;

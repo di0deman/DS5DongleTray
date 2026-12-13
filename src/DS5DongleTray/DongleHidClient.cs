@@ -58,7 +58,7 @@ internal sealed class DongleHidClient
                     }
 
                     lastDevicePath = hidDevice.DevicePath;
-                    var rssi = TryReadRssi(stream);
+                    var (rssi, audio) = TryReadRssi(stream);
                     var battery = TryReadBatteryFromInput(hidDevice, stream);
                     var config = TryReadConfig(stream, firmware, out var configUnsupported);
 
@@ -68,6 +68,7 @@ internal sealed class DongleHidClient
                         DevicePath = hidDevice.DevicePath,
                         FirmwareVersion = firmware,
                         Rssi = rssi,
+                        Audio = audio,
                         Battery = battery,
                         Config = config,
                         BatteryUnsupported = false,
@@ -142,7 +143,7 @@ internal sealed class DongleHidClient
             if (!snapshot.SupportsTrayFirmwareUpdate)
             {
                 throw new InvalidOperationException(
-                    $"Firmware update requires custom firmware with '-custom' in the version string. Current firmware: {snapshot.FirmwareVersion ?? "unknown"}.");
+                    AppStrings.BootloaderRequiresCustom(snapshot.FirmwareVersion));
             }
 
             using var stream = OpenDongleStream();
@@ -230,7 +231,7 @@ internal sealed class DongleHidClient
             }
         }
 
-        throw new InvalidOperationException("DS5Dongle was not found.");
+        throw new InvalidOperationException(AppStrings.DongleNotFound);
     }
 
     private static string? TryReadFirmware(HidStream stream)
@@ -253,17 +254,18 @@ internal sealed class DongleHidClient
         }
     }
 
-    private static int? TryReadRssi(HidStream stream)
+    /// <summary>0xF9: byte0 = RSSI (int8), byte1 = audio gating flags (bit7 marks the byte as valid).</summary>
+    private static (int? Rssi, DongleAudioState? Audio) TryReadRssi(HidStream stream)
     {
         try
         {
             var report = GetFeature(stream, ReportRssi);
-            return unchecked((sbyte)report[1]);
+            return (unchecked((sbyte)report[1]), DongleAudioState.FromFlags(report[2]));
         }
         catch (Exception ex)
         {
             Log($"RSSI read failed: {ex.GetType().Name}: {ex.Message}");
-            return null;
+            return (null, null);
         }
     }
 

@@ -322,17 +322,6 @@ internal sealed record DongleConfig
             || RawByte(OffsetEnableKeyboard) != previous.RawByte(OffsetEnableKeyboard);
     }
 
-    /// <summary>Used while the settings UI still has a single "disable" checkbox: keeps built-in/headphone unless toggled.</summary>
-    public static byte ApplyDisableToggle(byte current, bool disabled)
-    {
-        if (disabled)
-        {
-            return MicSpeakerDisabled;
-        }
-
-        return current == MicSpeakerDisabled ? MicSpeakerAuto : current;
-    }
-
     public static byte MaxPollingRateMode(DongleConfigLayout layout)
     {
         return layout == DongleConfigLayout.Legacy072 ? (byte)2 : (byte)3;
@@ -359,17 +348,20 @@ internal sealed record DongleConfig
     {
         0 => "250 Hz",
         1 => "500 Hz",
-        2 => Layout == DongleConfigLayout.Legacy072 ? "Real-time" : "1000 Hz",
-        3 when Layout == DongleConfigLayout.V080 => "Real-time",
-        _ => "Unknown"
+        2 => Layout == DongleConfigLayout.Legacy072 ? AppStrings.PollingRealTime : "1000 Hz",
+        3 when Layout == DongleConfigLayout.V080 => AppStrings.PollingRealTime,
+        _ => AppStrings.Unknown
     };
+
+    [JsonIgnore]
+    public string LayoutText => Layout == DongleConfigLayout.Legacy072 ? "v0.7.2 (19B)" : "v0.8.0 (24B)";
 
     public string ControllerModeText => ControllerMode switch
     {
         0 => "DualSense",
         1 => "DualSense Edge",
-        2 => "Auto",
-        _ => "Unknown"
+        2 => AppStrings.ControllerModeAuto,
+        _ => AppStrings.Unknown
     };
 
     private byte RawByte(int offset)

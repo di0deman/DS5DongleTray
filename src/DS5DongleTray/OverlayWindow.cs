@@ -11,9 +11,9 @@ internal sealed class OverlayWindow : Form
     private const int WsExTransparent = 0x00000020;
     private const int WsExNoActivate = 0x08000000;
     private readonly System.Windows.Forms.Timer hideTimer;
-    private string reason = "Battery";
+    private string reason = AppStrings.OverlayReasonBattery;
     private string primaryText = "DS5Dongle";
-    private string secondaryText = "Battery unknown";
+    private string secondaryText = AppStrings.OverlayBatteryUnknown;
     private int? percent;
     private bool charging;
     private bool lowBattery;
@@ -45,13 +45,13 @@ internal sealed class OverlayWindow : Form
         }
     }
 
-    public void ShowSnapshot(DongleSnapshot snapshot, string showReason, int displaySeconds)
+    public void ShowSnapshot(DongleSnapshot snapshot, string showReason, int displaySeconds, bool isLowBattery = false)
     {
         reason = showReason;
         percent = snapshot.Battery?.HasKnownLevel == true ? snapshot.Battery.Percent : null;
         charging = snapshot.Battery?.IsCharging == true || snapshot.Battery?.PowerState == 0x02;
-        lowBattery = showReason.Contains("Low", StringComparison.OrdinalIgnoreCase);
-        primaryText = percent.HasValue ? $"{percent.Value}%" : "Unknown";
+        lowBattery = isLowBattery;
+        primaryText = percent.HasValue ? $"{percent.Value}%" : AppStrings.Unknown;
         secondaryText = BuildSecondaryText(snapshot);
 
         PositionWindow();
@@ -90,7 +90,9 @@ internal sealed class OverlayWindow : Form
 
         e.Graphics.DrawString(reason, reasonFont, mutedBrush, new PointF(96, 15));
         e.Graphics.DrawString(primaryText, primaryFont, textBrush, new PointF(94, 31));
-        e.Graphics.DrawString(secondaryText, secondaryFont, mutedBrush, new PointF(168, 46));
+        var primaryWidth = e.Graphics.MeasureString(primaryText, primaryFont).Width;
+        var secondaryX = Math.Max(168f, 94f + primaryWidth + 4f);
+        e.Graphics.DrawString(secondaryText, secondaryFont, mutedBrush, new RectangleF(secondaryX, 46, Math.Max(40f, Width - secondaryX - 10f), 40));
     }
 
     protected override void Dispose(bool disposing)
@@ -113,12 +115,12 @@ internal sealed class OverlayWindow : Form
     {
         if (!snapshot.DeviceFound)
         {
-            return "DS5Dongle not connected";
+            return AppStrings.OverlayNotConnected;
         }
 
         if (snapshot.Battery is null || !snapshot.Battery.HasKnownLevel)
         {
-            return "Battery unknown";
+            return AppStrings.OverlayBatteryUnknown;
         }
 
         return snapshot.Battery.StateName;
