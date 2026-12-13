@@ -518,14 +518,13 @@ internal sealed class SettingsForm : Form
         triggerReductionInput.Value = config.TriggerReduction;
         inactiveTimeInput.Value = config.InactiveTimeMinutes;
         disablePicoLedInput.Checked = config.DisablePicoLed;
-        disableMicrophoneInput.Checked = config.DisableMicrophone;
-        disableSpeakerInput.Checked = config.DisableSpeaker;
+        disableMicrophoneInput.Checked = config.MicSelect == DongleConfig.MicSpeakerDisabled;
+        disableSpeakerInput.Checked = config.SpeakerSelect == DongleConfig.MicSpeakerDisabled;
         enableWakeInput.Checked = config.EnableWake;
         pollingRateInput.SelectedIndex = config.PollingRateMode <= 2 ? config.PollingRateMode : 0;
         audioBufferInput.Value = config.AudioBufferLength;
         controllerModeInput.SelectedIndex = config.ControllerMode <= 2 ? config.ControllerMode : 2;
         enableUsbSerialInput.Checked = config.EnableUsbSerial;
-        psShortcutEnabledInput.Checked = config.PsShortcutEnabled;
         ClampInputs();
     }
 
@@ -540,14 +539,13 @@ internal sealed class SettingsForm : Form
             InactiveTimeMinutes = (byte)inactiveTimeInput.Value,
             DisableInactiveDisconnect = inactiveTimeInput.Value == 0,
             DisablePicoLed = disablePicoLedInput.Checked,
-            DisableMicrophone = disableMicrophoneInput.Checked,
-            DisableSpeaker = disableSpeakerInput.Checked,
+            MicSelect = DongleConfig.ApplyDisableToggle(baseConfig.MicSelect, disableMicrophoneInput.Checked),
+            SpeakerSelect = DongleConfig.ApplyDisableToggle(baseConfig.SpeakerSelect, disableSpeakerInput.Checked),
             EnableWake = enableWakeInput.Checked,
             PollingRateMode = (byte)pollingRateInput.SelectedIndex,
             AudioBufferLength = (byte)audioBufferInput.Value,
             ControllerMode = (byte)controllerModeInput.SelectedIndex,
             EnableUsbSerial = enableUsbSerialInput.Checked,
-            PsShortcutEnabled = psShortcutEnabledInput.Checked,
             TriggerReduction = (byte)triggerReductionInput.Value
         };
     }
@@ -585,12 +583,7 @@ internal sealed class SettingsForm : Form
 
     private static bool RequiresUsbReconnect(DongleConfig config, DongleConfig? previousConfig)
     {
-        return previousConfig is not null
-            && (config.PollingRateMode != previousConfig.PollingRateMode
-                || config.ControllerMode != previousConfig.ControllerMode
-                || config.EnableUsbSerial != previousConfig.EnableUsbSerial
-                || config.PsShortcutEnabled != previousConfig.PsShortcutEnabled
-                || config.EnableWake != previousConfig.EnableWake);
+        return config.RequiresUsbReconnect(previousConfig);
     }
 
     private static GroupBox NewGroup(string text, Point location, Size size)

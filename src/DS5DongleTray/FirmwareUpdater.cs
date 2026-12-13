@@ -9,6 +9,9 @@ internal sealed class FirmwareUpdater
 {
     private const string OfficialRepository = "awalol/DS5Dongle";
     private const string CustomRepository = "jaein4722/DS5Dongle";
+    private static readonly Regex StandardFirmwareAssetPattern = new(
+        @"^ds5-bridge(?:-v?(?<version>\d+(?:\.\d+){1,3}(?:-[0-9a-z]+(?:\.[0-9a-z]+)*)?))?\.uf2$",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
     private readonly DongleHidClient client;
     private readonly HttpClient httpClient = new();
 
@@ -34,7 +37,7 @@ internal sealed class FirmwareUpdater
             .Where(asset => asset.Name.EndsWith(".uf2", StringComparison.OrdinalIgnoreCase))
             .ToList();
 
-        var selectedAsset = SelectStandardFirmwareAsset(assets)
+        var selectedAsset = SelectStandardFirmwareAsset(assets, tag)
             ?? throw new InvalidOperationException("Latest release does not contain a standard .uf2 firmware asset.");
 
         return new FirmwareRelease(tag, htmlUrl, selectedAsset, channel, repository);
@@ -173,16 +176,36 @@ internal sealed class FirmwareUpdater
             : FirmwareReleaseChannel.Official;
     }
 
-    private static FirmwareAsset? SelectStandardFirmwareAsset(IEnumerable<FirmwareAsset> assets)
+    /// <summary>
+    /// Whitelist of the standard Pico 2 W build: "ds5-bridge.uf2" or "ds5-bridge-v&lt;version&gt;.uf2".
+    /// Board and build variants put their suffix right after "ds5-bridge-" (debug, picow, waveshare, ...)
+    /// and therefore never match. Returns null rather than guessing when nothing matches.
+    /// </summary>
+    internal static FirmwareAsset? SelectStandardFirmwareAsset(IEnumerable<FirmwareAsset> assets, string? releaseTag)
     {
         var candidates = assets
-            .Where(asset => !asset.Name.Contains("debug", StringComparison.OrdinalIgnoreCase))
-            .Where(asset => !asset.Name.Contains("picow", StringComparison.OrdinalIgnoreCase))
+            .Select(asset => (Asset: asset, Match: StandardFirmwareAssetPattern.Match(asset.Name)))
+            .Where(candidate => candidate.Match.Success)
             .ToList();
 
-        return candidates.FirstOrDefault(asset => asset.Name.Equals("ds5-bridge.uf2", StringComparison.OrdinalIgnoreCase))
-            ?? candidates.FirstOrDefault(asset => asset.Name.StartsWith("ds5-bridge", StringComparison.OrdinalIgnoreCase))
-            ?? candidates.FirstOrDefault();
+        var exact = candidates.FirstOrDefault(candidate => !candidate.Match.Groups["version"].Success);
+        if (exact.Asset is not null)
+        {
+            return exact.Asset;
+        }
+
+        if (!string.IsNullOrWhiteSpace(releaseTag))
+        {
+            var tagVersion = NormalizeVersion(releaseTag);
+            var tagged = candidates.FirstOrDefault(candidate =>
+                string.Equals(candidate.Match.Groups["version"].Value, tagVersion, StringComparison.OrdinalIgnoreCase));
+            if (tagged.Asset is not null)
+            {
+                return tagged.Asset;
+            }
+        }
+
+        return candidates.Select(candidate => candidate.Asset).FirstOrDefault();
     }
 
     private static string NormalizeVersion(string version)
