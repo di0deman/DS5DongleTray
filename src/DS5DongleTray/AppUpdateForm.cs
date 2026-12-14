@@ -26,17 +26,24 @@ internal sealed class AppUpdateForm : Form
         MinimizeBox = false;
         MaximizeBox = false;
         ShowInTaskbar = true;
-        ClientSize = new Size(520, 250);
+        updateButton = new Button { Text = AppStrings.UpdateApp, Height = 30, Enabled = false };
+        downloadButton = new Button { Text = AppStrings.Download, Height = 30, Enabled = false };
+        openReleaseButton = new Button { Text = AppStrings.OpenRelease, Height = 30, Enabled = false };
+        var closeButton = new Button { Text = AppStrings.Close, Height = 30 };
+        Button[] actionButtons = [updateButton, downloadButton, openReleaseButton];
 
-        currentVersionLabel = NewLabel(AppStrings.CurrentApp(AppUpdater.CurrentVersion), new Point(16, 18), new Size(488, 24));
-        latestVersionLabel = NewLabel(AppStrings.LatestReleaseChecking, new Point(16, 48), new Size(488, 24));
-        assetLabel = NewLabel(AppStrings.AssetChecking, new Point(16, 78), new Size(488, 24));
-        statusLabel = NewLabel("", new Point(16, 118), new Size(488, 50));
+        // The action row and the right-aligned Close button must not overlap, whatever the language.
+        closeButton.Width = LayoutHelper.ButtonWidth(closeButton, 80);
+        var width = Math.Max(520, 16 + LayoutHelper.FlowWidth(8, 92, actionButtons) + 16 + closeButton.Width + 16);
+        ClientSize = new Size(width, 250);
 
-        updateButton = new Button { Text = AppStrings.UpdateApp, Location = new Point(16, 178), Size = new Size(104, 30), Enabled = false };
-        downloadButton = new Button { Text = AppStrings.Download, Location = new Point(128, 178), Size = new Size(92, 30), Enabled = false };
-        openReleaseButton = new Button { Text = AppStrings.OpenRelease, Location = new Point(228, 178), Size = new Size(108, 30), Enabled = false };
-        var closeButton = new Button { Text = AppStrings.Close, Location = new Point(424, 204), Size = new Size(80, 30) };
+        currentVersionLabel = NewLabel(AppStrings.CurrentApp(AppUpdater.CurrentVersion), new Point(16, 18), new Size(width - 32, 24));
+        latestVersionLabel = NewLabel(AppStrings.LatestReleaseChecking, new Point(16, 48), new Size(width - 32, 24));
+        assetLabel = NewLabel(AppStrings.AssetChecking, new Point(16, 78), new Size(width - 32, 24));
+        statusLabel = NewLabel("", new Point(16, 118), new Size(width - 32, 50));
+
+        LayoutHelper.FlowButtons(16, 178, 8, 92, actionButtons);
+        closeButton.Location = new Point(width - 16 - closeButton.Width, 204);
 
         updateButton.Click += async (_, _) => await UpdateAppAsync();
         downloadButton.Click += async (_, _) => await DownloadAppAsync();

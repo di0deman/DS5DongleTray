@@ -6,6 +6,17 @@ namespace DS5DongleTray;
 internal sealed class SettingsForm : Form
 {
     private const string BuiltInDefaultProfileName = "Default";
+
+    // Layout metrics. Column widths grow with the localized text (see the constructor); these are the minimums.
+    private const int PageMargin = 16;
+    private const int ColumnGap = 16;
+    private const int MinColumnWidth = 296;
+    private const int RowLeft = 14;
+    private const int RowRight = 14;
+    private const int RowGap = 6;
+    private const int MinLabelColumn = 120;
+    private const int MinChoiceColumn = 134;
+    private const int ProfileInputWidth = 178;
     private static readonly IReadOnlyDictionary<string, DongleConfig> BuiltInProfiles =
         new Dictionary<string, DongleConfig>(StringComparer.OrdinalIgnoreCase)
         {
@@ -92,7 +103,6 @@ internal sealed class SettingsForm : Form
         MinimizeBox = false;
         MaximizeBox = false;
         ShowInTaskbar = true;
-        ClientSize = new Size(664, 790);
 
         hapticsGainInput = new SliderInput(AppStrings.HapticsGain, 1.00m, 2.00m, 0.05m, 2);
         speakerGainInput = new SliderInput(AppStrings.SpeakerGain, 0m, 7m, 1m, 0);
@@ -113,8 +123,6 @@ internal sealed class SettingsForm : Form
         statusGpioModeInput = NewComboBox([]);
         SetChoices(statusGpioPinInput, StatusGpioPinChoices);
         SetChoices(statusGpioModeInput, StatusGpioModeChoices);
-        statusGpioModeInput.Width = 146;
-        statusGpioModeInput.DropDownWidth = 180;
         statusGpioPinInput.SelectedIndexChanged += (_, _) => UpdateStatusGpioModeEnabled();
 
         // On Legacy072 these are disabled and their help gains the "Requires firmware v0.8.0+" notice.
@@ -123,7 +131,7 @@ internal sealed class SettingsForm : Form
         {
             AutoSize = false,
             Location = new Point(16, 676),
-            Size = new Size(608, 20),
+            Height = 20,
             TextAlign = ContentAlignment.MiddleLeft,
             ForeColor = SystemColors.GrayText
         };
@@ -141,13 +149,63 @@ internal sealed class SettingsForm : Form
         {
             AutoSize = false,
             Location = new Point(20, 118),
-            Size = new Size(570, 64),
+            Height = 64,
             TextAlign = ContentAlignment.MiddleLeft
         };
         profileInput = NewComboBox([]);
         profileInput.DropDownStyle = ComboBoxStyle.DropDown;
 
-        var tabs = new TabControl { Location = new Point(12, 12), Size = new Size(640, 730) };
+        // Title labels of the label + choice rows, and the buttons, exist before layout so their text can be measured.
+        var pollingLabel = NewLabel(AppStrings.PollingRateMode);
+        var gpioPinLabel = NewLabel(AppStrings.StatusGpioPin);
+        var gpioModeLabel = NewLabel(AppStrings.StatusGpioMode);
+        var micLabel = NewLabel(AppStrings.Microphone);
+        var speakerLabel = NewLabel(AppStrings.SpeakerHeadset);
+        var controllerLabel = NewLabel(AppStrings.ControllerMode);
+        var profileLabel = NewLabel(AppStrings.Preset);
+        var loadProfileButton = new Button { Text = AppStrings.ProfileLoad, Height = 28 };
+        var saveProfileButton = new Button { Text = AppStrings.ProfileSaveCurrent, Height = 28 };
+        var deleteProfileButton = new Button { Text = AppStrings.ProfileDelete, Height = 28 };
+        var refreshButton = new Button { Text = AppStrings.Refresh, Height = 30 };
+        var applyButton = new Button { Text = AppStrings.Apply, Height = 30 };
+        var saveButton = new Button { Text = AppStrings.Save, Height = 30 };
+        var reconnectButton = new Button { Text = AppStrings.ReconnectUsb, Height = 30 };
+        var resetButton = new Button { Text = AppStrings.ResetDefaults, Height = 30 };
+        var closeButton = new Button { Text = AppStrings.Close, Height = 30 };
+        Button[] profileButtons = [loadProfileButton, saveProfileButton, deleteProfileButton];
+        Button[] actionButtons = [refreshButton, applyButton, saveButton, reconnectButton, resetButton];
+
+        // Both Firmware columns share one width: the original 296 px, or wider when a localized label, choice,
+        // checkbox, slider title or button row needs it (ru/fr/es). The General and Overlay tabs follow the same width.
+        Label[] rowLabels = [pollingLabel, gpioPinLabel, gpioModeLabel, micLabel, speakerLabel, controllerLabel];
+        var labelColumn = Math.Max(MinLabelColumn, rowLabels.Max(label => LayoutHelper.TextWidth(label.Text, label.Font)) + 4);
+        var choiceTexts = PollingChoicesV080.Concat(AudioRouteChoicesV080).Concat(StatusGpioModeChoices).Concat(StatusGpioPinChoices)
+            .Select(choice => choice.Text)
+            .Concat(controllerModeInput.Items.Cast<object>().Select(item => item.ToString() ?? ""));
+        var choiceColumn = Math.Max(MinChoiceColumn, LayoutHelper.ComboWidth(Font, choiceTexts));
+        CheckBox[] firmwareCheckBoxes = [lockVolumeInput, singlePacketInput, disconnectOnDockInput, disablePicoLedInput, enableWakeInput, enableUsbSerialInput];
+        SliderInput[] sliders = [hapticsGainInput, speakerGainInput, triggerReductionInput, audioBufferInput, inactiveTimeInput];
+        var columnWidth = new[]
+        {
+            MinColumnWidth,
+            RowLeft + labelColumn + RowGap + choiceColumn + RowRight,
+            RowLeft + firmwareCheckBoxes.Max(LayoutHelper.CheckBoxWidth) + RowRight,
+            RowLeft + sliders.Max(slider => slider.TitleTextWidth) + RowRight
+        }.Max();
+        var contentWidth = new[]
+        {
+            columnWidth * 2 + ColumnGap,
+            RowLeft + LayoutHelper.TextWidth(profileLabel.Text, profileLabel.Font) + 8 + ProfileInputWidth + 10
+                + LayoutHelper.FlowWidth(8, 76, profileButtons) + RowRight,
+            LayoutHelper.FlowWidth(6, 84, actionButtons),
+            GeneralAndOverlayRequiredWidth()
+        }.Max();
+        columnWidth = (contentWidth - ColumnGap + 1) / 2;
+        contentWidth = columnWidth * 2 + ColumnGap;
+        var rightColumnX = PageMargin + columnWidth + ColumnGap;
+
+        ClientSize = new Size(contentWidth + 56, 790);
+        var tabs = new TabControl { Location = new Point(12, 12), Size = new Size(contentWidth + 32, 730) };
         var generalPage = new TabPage(AppStrings.TabGeneral);
         var firmwarePage = new TabPage(AppStrings.TabFirmware);
         var overlayPage = new TabPage(AppStrings.TabOverlay);
@@ -155,37 +213,37 @@ internal sealed class SettingsForm : Form
 
         // Firmware tab follows the official v0.8 web config page.
         // Left column: Feedback output, Performance, GPIO integration.
-        var feedbackGroup = NewGroup(AppStrings.GroupFeedback, new Point(16, 16), new Size(296, 276));
-        hapticsGainInput.Location = new Point(14, 28);
-        speakerGainInput.Location = new Point(14, 82);
-        triggerReductionInput.Location = new Point(14, 136);
-        audioBufferInput.Location = new Point(14, 190);
-        lockVolumeInput.Location = new Point(14, 244);
+        foreach (var slider in sliders)
+        {
+            slider.SetWidth(columnWidth - RowLeft - RowRight);
+        }
+
+        var feedbackGroup = NewGroup(AppStrings.GroupFeedback, new Point(PageMargin, 16), new Size(columnWidth, 276));
+        hapticsGainInput.Location = new Point(RowLeft, 28);
+        speakerGainInput.Location = new Point(RowLeft, 82);
+        triggerReductionInput.Location = new Point(RowLeft, 136);
+        audioBufferInput.Location = new Point(RowLeft, 190);
+        lockVolumeInput.Location = new Point(RowLeft, 244);
         feedbackGroup.Controls.AddRange([hapticsGainInput, speakerGainInput, triggerReductionInput, audioBufferInput, lockVolumeInput]);
 
-        var performanceGroup = NewGroup(AppStrings.GroupPerformance, new Point(16, 302), new Size(296, 92));
-        var pollingLabel = NewLabel(AppStrings.PollingRateMode, new Point(14, 26), new Size(120, 22));
-        pollingRateInput.Location = new Point(140, 24);
-        singlePacketInput.Location = new Point(14, 60);
+        var performanceGroup = NewGroup(AppStrings.GroupPerformance, new Point(PageMargin, 302), new Size(columnWidth, 92));
+        PlaceRow(pollingLabel, pollingRateInput, 24, labelColumn, columnWidth);
+        singlePacketInput.Location = new Point(RowLeft, 60);
         performanceGroup.Controls.AddRange([pollingLabel, pollingRateInput, singlePacketInput]);
 
-        var gpioGroup = NewGroup(AppStrings.GroupGpio, new Point(16, 404), new Size(296, 96));
-        var gpioPinLabel = NewLabel(AppStrings.StatusGpioPin, new Point(14, 26), new Size(120, 22));
-        statusGpioPinInput.Location = new Point(140, 24);
-        var gpioModeLabel = NewLabel(AppStrings.StatusGpioMode, new Point(14, 60), new Size(120, 22));
-        statusGpioModeInput.Location = new Point(140, 58);
+        var gpioGroup = NewGroup(AppStrings.GroupGpio, new Point(PageMargin, 404), new Size(columnWidth, 96));
+        PlaceRow(gpioPinLabel, statusGpioPinInput, 24, labelColumn, columnWidth);
+        PlaceRow(gpioModeLabel, statusGpioModeInput, 58, labelColumn, columnWidth);
         gpioGroup.Controls.AddRange([gpioPinLabel, statusGpioPinInput, gpioModeLabel, statusGpioModeInput]);
 
         // Right column: Power & indicators, Compatibility. Their bottoms line up with Performance and GPIO integration.
-        var powerGroup = NewGroup(AppStrings.GroupPower, new Point(328, 16), new Size(296, 378));
-        inactiveTimeInput.Location = new Point(14, 28);
-        disconnectOnDockInput.Location = new Point(14, 96);
-        disablePicoLedInput.Location = new Point(14, 140);
-        enableWakeInput.Location = new Point(14, 184);
-        var micLabel = NewLabel(AppStrings.Microphone, new Point(14, 232), new Size(120, 22));
-        micSelectInput.Location = new Point(140, 230);
-        var speakerLabel = NewLabel(AppStrings.SpeakerHeadset, new Point(14, 280), new Size(120, 22));
-        speakerSelectInput.Location = new Point(140, 278);
+        var powerGroup = NewGroup(AppStrings.GroupPower, new Point(rightColumnX, 16), new Size(columnWidth, 378));
+        inactiveTimeInput.Location = new Point(RowLeft, 28);
+        disconnectOnDockInput.Location = new Point(RowLeft, 96);
+        disablePicoLedInput.Location = new Point(RowLeft, 140);
+        enableWakeInput.Location = new Point(RowLeft, 184);
+        PlaceRow(micLabel, micSelectInput, 230, labelColumn, columnWidth);
+        PlaceRow(speakerLabel, speakerSelectInput, 278, labelColumn, columnWidth);
         powerGroup.Controls.AddRange([
             inactiveTimeInput,
             disconnectOnDockInput,
@@ -197,10 +255,9 @@ internal sealed class SettingsForm : Form
             speakerSelectInput
         ]);
 
-        var compatibilityGroup = NewGroup(AppStrings.GroupCompatibility, new Point(328, 404), new Size(296, 96));
-        var controllerLabel = NewLabel(AppStrings.ControllerMode, new Point(14, 26), new Size(120, 22));
-        controllerModeInput.Location = new Point(140, 24);
-        enableUsbSerialInput.Location = new Point(14, 60);
+        var compatibilityGroup = NewGroup(AppStrings.GroupCompatibility, new Point(rightColumnX, 404), new Size(columnWidth, 96));
+        PlaceRow(controllerLabel, controllerModeInput, 24, labelColumn, columnWidth);
+        enableUsbSerialInput.Location = new Point(RowLeft, 60);
         compatibilityGroup.Controls.AddRange([controllerLabel, controllerModeInput, enableUsbSerialInput]);
 
         // Help is attached to each item's title only: the title Label, or the CheckBox whose text is the title.
@@ -229,32 +286,28 @@ internal sealed class SettingsForm : Form
         AttachDisabledCheckBoxHelp(performanceGroup, singlePacketInput);
         AttachDisabledCheckBoxHelp(powerGroup, disconnectOnDockInput);
 
-        var profilesGroup = NewGroup(AppStrings.GroupProfiles, new Point(16, 510), new Size(608, 72));
-        var profileLabel = NewLabel(AppStrings.Preset, new Point(14, 30), new Size(54, 22));
-        profileInput.Location = new Point(72, 28);
-        profileInput.Width = 178;
-        var loadProfileButton = new Button { Text = AppStrings.ProfileLoad, Location = new Point(260, 26), Size = new Size(76, 28) };
-        var saveProfileButton = new Button { Text = AppStrings.ProfileSaveCurrent, Location = new Point(344, 26), Size = new Size(116, 28) };
-        var deleteProfileButton = new Button { Text = AppStrings.ProfileDelete, Location = new Point(468, 26), Size = new Size(76, 28) };
-        profilesGroup.Controls.AddRange([profileLabel, profileInput, loadProfileButton, saveProfileButton, deleteProfileButton]);
+        var profilesGroup = NewGroup(AppStrings.GroupProfiles, new Point(PageMargin, 510), new Size(contentWidth, 72));
+        profileLabel.SetBounds(RowLeft, 30, LayoutHelper.TextWidth(profileLabel.Text, profileLabel.Font) + 4, 22);
+        profileInput.Location = new Point(profileLabel.Right + 4, 28);
+        profileInput.Width = ProfileInputWidth;
+        LayoutHelper.FlowButtons(profileInput.Right + 10, 26, 8, 76, profileButtons);
+        profilesGroup.Controls.AddRange([profileLabel, profileInput, .. profileButtons]);
 
-        var refreshButton = new Button { Text = AppStrings.Refresh, Location = new Point(16, 594), Size = new Size(84, 30) };
-        var applyButton = new Button { Text = AppStrings.Apply, Location = new Point(106, 594), Size = new Size(84, 30) };
-        var saveButton = new Button { Text = AppStrings.Save, Location = new Point(196, 594), Size = new Size(84, 30) };
-        var reconnectButton = new Button { Text = AppStrings.ReconnectUsb, Location = new Point(286, 594), Size = new Size(116, 30) };
-        var resetButton = new Button { Text = AppStrings.ResetDefaults, Location = new Point(408, 594), Size = new Size(116, 30) };
-        var closeButton = new Button { Text = AppStrings.Close, Location = new Point(572, 750), Size = new Size(76, 30) };
+        LayoutHelper.FlowButtons(PageMargin, 594, 6, 84, actionButtons);
+        closeButton.Width = LayoutHelper.ButtonWidth(closeButton, 76);
+        closeButton.Location = new Point(ClientSize.Width - 16 - closeButton.Width, 750);
 
         statusLabel = new Label
         {
             AutoSize = false,
-            Location = new Point(16, 628),
-            Size = new Size(608, 46),
+            Location = new Point(PageMargin, 628),
+            Size = new Size(contentWidth, 46),
             TextAlign = ContentAlignment.MiddleLeft
         };
+        layoutLabel.Width = contentWidth;
 
-        BuildGeneralTab(generalPage);
-        BuildOverlayTab(overlayPage);
+        BuildGeneralTab(generalPage, contentWidth - 16);
+        BuildOverlayTab(overlayPage, contentWidth - 16);
 
         refreshButton.Click += async (_, _) => await LoadConfigAsync();
         applyButton.Click += async (_, _) => await ApplyConfigAsync();
@@ -273,11 +326,7 @@ internal sealed class SettingsForm : Form
             gpioGroup,
             compatibilityGroup,
             profilesGroup,
-            refreshButton,
-            applyButton,
-            saveButton,
-            reconnectButton,
-            resetButton,
+            .. actionButtons,
             statusLabel,
             layoutLabel
         ]);
@@ -292,20 +341,45 @@ internal sealed class SettingsForm : Form
         FormClosed += (_, _) => toolTip.Dispose();
     }
 
-    private void BuildGeneralTab(Control generalPage)
+    /// <summary>Width the General and Overlay tabs need for their checkboxes and label + number rows, page margins included.</summary>
+    private int GeneralAndOverlayRequiredWidth()
     {
-        var startupGroup = NewGroup(AppStrings.GroupWindowsStartup, new Point(16, 16), new Size(592, 196));
+        CheckBox[] checkBoxes =
+        [
+            startWithWindowsInput,
+            automaticUpdateCheckInput,
+            automaticAppUpdateCheckInput,
+            overlayLowBatteryInput,
+            overlayPsButtonInput,
+            overlayChargingChangedInput,
+            overlayTrayLeftClickInput
+        ];
+        var checkBoxWidth = checkBoxes.Max(LayoutHelper.CheckBoxWidth) + 18 + 18;
+        var numberRowWidth = 18 + OverlayLabelWidth() + 14 + overlayLowBatteryThresholdInput.Width + 18;
+        return Math.Max(checkBoxWidth, numberRowWidth) + 16;
+    }
+
+    private int OverlayLabelWidth()
+    {
+        return Math.Max(180, new[] { AppStrings.LowBatteryThreshold, AppStrings.DisplayDuration }
+            .Max(text => LayoutHelper.TextWidth(text, Font)) + 4);
+    }
+
+    private void BuildGeneralTab(Control generalPage, int groupWidth)
+    {
+        var startupGroup = NewGroup(AppStrings.GroupWindowsStartup, new Point(16, 16), new Size(groupWidth, 196));
         startWithWindowsInput.Location = new Point(18, 32);
         automaticUpdateCheckInput.Location = new Point(18, 64);
         automaticAppUpdateCheckInput.Location = new Point(18, 94);
+        startupStatusLabel.Width = groupWidth - 22 - 18;
         startupGroup.Controls.AddRange([startWithWindowsInput, automaticUpdateCheckInput, automaticAppUpdateCheckInput, startupStatusLabel]);
 
-        var todoGroup = NewGroup(AppStrings.GroupPlanned, new Point(16, 228), new Size(592, 110));
+        var todoGroup = NewGroup(AppStrings.GroupPlanned, new Point(16, 228), new Size(groupWidth, 110));
         var todoLabel = new Label
         {
             Text = AppStrings.PlannedAudioGuard,
-            Location = new Point(18, 34),
-            Size = new Size(552, 44),
+            Location = new Point(18, 30),
+            Size = new Size(groupWidth - 40, 62),
             TextAlign = ContentAlignment.MiddleLeft
         };
         todoGroup.Controls.Add(todoLabel);
@@ -349,9 +423,9 @@ internal sealed class SettingsForm : Form
             : AppStrings.StartupDisabled;
     }
 
-    private void BuildOverlayTab(Control overlayPage)
+    private void BuildOverlayTab(Control overlayPage, int groupWidth)
     {
-        var triggersGroup = NewGroup(AppStrings.GroupOverlayTriggers, new Point(16, 16), new Size(592, 166));
+        var triggersGroup = NewGroup(AppStrings.GroupOverlayTriggers, new Point(16, 16), new Size(groupWidth, 166));
         overlayLowBatteryInput.Location = new Point(18, 30);
         overlayPsButtonInput.Location = new Point(18, 62);
         overlayChargingChangedInput.Location = new Point(18, 94);
@@ -363,11 +437,14 @@ internal sealed class SettingsForm : Form
             overlayTrayLeftClickInput
         ]);
 
-        var behaviorGroup = NewGroup(AppStrings.GroupOverlayBehavior, new Point(16, 198), new Size(592, 116));
-        var thresholdLabel = NewLabel(AppStrings.LowBatteryThreshold, new Point(18, 32), new Size(180, 22));
-        var durationLabel = NewLabel(AppStrings.DisplayDuration, new Point(18, 72), new Size(180, 22));
-        overlayLowBatteryThresholdInput.Location = new Point(212, 30);
-        overlayDisplaySecondsInput.Location = new Point(212, 70);
+        var behaviorGroup = NewGroup(AppStrings.GroupOverlayBehavior, new Point(16, 198), new Size(groupWidth, 116));
+        var labelWidth = OverlayLabelWidth();
+        var thresholdLabel = NewLabel(AppStrings.LowBatteryThreshold);
+        thresholdLabel.SetBounds(18, 32, labelWidth, 22);
+        var durationLabel = NewLabel(AppStrings.DisplayDuration);
+        durationLabel.SetBounds(18, 72, labelWidth, 22);
+        overlayLowBatteryThresholdInput.Location = new Point(18 + labelWidth + 14, 30);
+        overlayDisplaySecondsInput.Location = new Point(18 + labelWidth + 14, 70);
         behaviorGroup.Controls.AddRange([
             thresholdLabel,
             overlayLowBatteryThresholdInput,
@@ -378,8 +455,8 @@ internal sealed class SettingsForm : Form
         var hintLabel = new Label
         {
             Text = AppStrings.OverlayHint,
-            Location = new Point(20, 334),
-            Size = new Size(580, 48),
+            Location = new Point(20, 330),
+            Size = new Size(groupWidth - 12, 64),
             TextAlign = ContentAlignment.MiddleLeft
         };
 
@@ -864,15 +941,22 @@ internal sealed class SettingsForm : Form
         };
     }
 
-    private static Label NewLabel(string text, Point location, Size size)
+    private static Label NewLabel(string text)
     {
         return new Label
         {
             Text = text,
-            Location = location,
-            Size = size,
             TextAlign = ContentAlignment.MiddleLeft
         };
+    }
+
+    /// <summary>Places a title label and its choice box on one row; the box fills the rest of the group.</summary>
+    private static void PlaceRow(Label label, ComboBox input, int y, int labelColumn, int groupWidth)
+    {
+        label.SetBounds(RowLeft, y + 2, labelColumn, 22);
+        input.Location = new Point(RowLeft + labelColumn + RowGap, y);
+        input.Width = groupWidth - input.Left - RowRight;
+        LayoutHelper.FitDropDown(input);
     }
 
     private static ComboBox NewComboBox(string[] items)
@@ -902,6 +986,7 @@ internal sealed class SettingsForm : Form
 
         comboBox.EndUpdate();
         comboBox.SelectedIndex = choices.Count > 0 ? 0 : -1;
+        LayoutHelper.FitDropDown(comboBox);
     }
 
     /// <summary>Selects the item with the given firmware value, adding one if the value is not listed so it survives Apply.</summary>
@@ -999,6 +1084,17 @@ internal sealed class SliderInput : UserControl
     /// <summary>The item title; the only part of the slider that carries a tooltip.</summary>
     public Label TitleLabel { get; }
 
+    public int TitleTextWidth => LayoutHelper.TextWidth(TitleLabel.Text, TitleLabel.Font);
+
+    /// <summary>Resizes the slider: the title spans the width, the number box stays right, the track fills the rest.</summary>
+    public void SetWidth(int width)
+    {
+        Width = width;
+        TitleLabel.Width = width;
+        trackBar.Width = width - 90;
+        numericInput.Left = width - 84;
+    }
+
     public decimal Value
     {
         get => numericInput.Value;
@@ -1091,8 +1187,10 @@ internal sealed class ProfileNameForm : Form
             Text = currentName ?? ""
         };
 
-        var okButton = new Button { Text = AppStrings.Save, Location = new Point(176, 88), Size = new Size(80, 30), DialogResult = DialogResult.OK };
-        var cancelButton = new Button { Text = AppStrings.Cancel, Location = new Point(264, 88), Size = new Size(80, 30), DialogResult = DialogResult.Cancel };
+        var okButton = new Button { Text = AppStrings.Save, Height = 30, DialogResult = DialogResult.OK };
+        var cancelButton = new Button { Text = AppStrings.Cancel, Height = 30, DialogResult = DialogResult.Cancel };
+        var buttonsWidth = LayoutHelper.FlowWidth(8, 80, okButton, cancelButton);
+        LayoutHelper.FlowButtons(344 - buttonsWidth, 88, 8, 80, okButton, cancelButton);
 
         AcceptButton = okButton;
         CancelButton = cancelButton;

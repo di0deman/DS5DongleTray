@@ -43,6 +43,35 @@ The tray menu shows battery, firmware version, RSSI, and audio state (whether th
 - `Exit`
 - `Update Firmware...`
 
+## Language
+
+The whole UI (tray menu and tooltip, Settings window tabs and item tooltips, status messages and dialogs, overlay, firmware and app update windows) is available in 8 languages:
+
+| Code | Language |
+| --- | --- |
+| `en` | English (default fallback) |
+| `ko` | 한국어 |
+| `ru` | Русский |
+| `zh-Hans` | 简体中文 |
+| `zh-Hant` | 繁體中文 |
+| `fr` | Français |
+| `es` | Español |
+| `ja` | 日本語 |
+
+The language follows the Windows display language. Chinese is shown in Traditional characters for zh-TW, zh-HK, zh-MO and zh-Hant, and in Simplified characters for every other Chinese locale (zh-CN, zh-SG, zh-Hans). Any other Windows language uses English. The Firmware tab wording for ru, zh-Hans and fr follows the official web config page.
+
+To override the language, start the app with `--lang` (case-insensitive; `--lang=ko` also works):
+
+```powershell
+.\DS5DongleTray.exe --lang ko
+.\DS5DongleTray.exe --lang ru
+.\DS5DongleTray.exe --lang zh-hans   # also zh-cn, zh-sg, zh
+.\DS5DongleTray.exe --lang zh-hant   # also zh-tw, zh-hk, zh-mo
+.\DS5DongleTray.exe --lang en
+```
+
+The strings are compiled into the exe, so a single-file publish does not create language folders. Saved profiles use the same English JSON keys in every language, and the built-in profile is always named `Default`.
+
 ## Overlay
 
 DS5DongleTray can show a small, click-through battery overlay near the top-right of the primary display. Overlay triggers are configurable in `Settings...` > `Overlay`:

@@ -31,20 +31,29 @@ internal sealed class FirmwareUpdateForm : Form
         MinimizeBox = false;
         MaximizeBox = false;
         ShowInTaskbar = true;
-        ClientSize = new Size(520, 322);
+        browseFirmwareButton = new Button { Text = AppStrings.Browse, Height = 30, Enabled = false };
+        updateButton = new Button { Text = AppStrings.UpdateLatest, Height = 30, Enabled = false };
+        installLocalFirmwareButton = new Button { Text = AppStrings.InstallLocalUf2, Height = 30, Enabled = false };
+        enterBootloaderButton = new Button { Text = AppStrings.EnterBootloader, Height = 30, Enabled = false };
+        openReleaseButton = new Button { Text = AppStrings.OpenRelease, Height = 30, Enabled = false };
+        var closeButton = new Button { Text = AppStrings.Close, Height = 30 };
+        Button[] actionButtons = [updateButton, installLocalFirmwareButton, enterBootloaderButton, openReleaseButton];
 
-        releaseLabel = NewLabel(AppStrings.LatestReleaseChecking, new Point(16, 18), new Size(488, 24));
-        currentFirmwareLabel = NewLabel(AppStrings.CurrentFirmwareChecking, new Point(16, 48), new Size(488, 24));
-        assetLabel = NewLabel(AppStrings.FirmwareAssetChecking, new Point(16, 78), new Size(488, 24));
-        firmwarePathTextBox = new TextBox { Location = new Point(16, 112), Size = new Size(366, 24) };
-        browseFirmwareButton = new Button { Text = AppStrings.Browse, Location = new Point(390, 110), Size = new Size(114, 30), Enabled = false };
-        statusLabel = NewLabel("", new Point(16, 154), new Size(488, 58));
+        // The window widens when the localized action buttons need more than the original 520 px.
+        var width = Math.Max(520, 16 + LayoutHelper.FlowWidth(6, 110, actionButtons) + 16);
+        ClientSize = new Size(width, 322);
 
-        updateButton = new Button { Text = AppStrings.UpdateLatest, Location = new Point(16, 226), Size = new Size(116, 30), Enabled = false };
-        installLocalFirmwareButton = new Button { Text = AppStrings.InstallLocalUf2, Location = new Point(138, 226), Size = new Size(122, 30), Enabled = false };
-        enterBootloaderButton = new Button { Text = AppStrings.EnterBootloader, Location = new Point(266, 226), Size = new Size(122, 30), Enabled = false };
-        openReleaseButton = new Button { Text = AppStrings.OpenRelease, Location = new Point(394, 226), Size = new Size(110, 30), Enabled = false };
-        var closeButton = new Button { Text = AppStrings.Close, Location = new Point(424, 278), Size = new Size(80, 30) };
+        releaseLabel = NewLabel(AppStrings.LatestReleaseChecking, new Point(16, 18), new Size(width - 32, 24));
+        currentFirmwareLabel = NewLabel(AppStrings.CurrentFirmwareChecking, new Point(16, 48), new Size(width - 32, 24));
+        assetLabel = NewLabel(AppStrings.FirmwareAssetChecking, new Point(16, 78), new Size(width - 32, 24));
+        browseFirmwareButton.Width = LayoutHelper.ButtonWidth(browseFirmwareButton, 114);
+        browseFirmwareButton.Location = new Point(width - 16 - browseFirmwareButton.Width, 110);
+        firmwarePathTextBox = new TextBox { Location = new Point(16, 112), Size = new Size(browseFirmwareButton.Left - 8 - 16, 24) };
+        statusLabel = NewLabel("", new Point(16, 154), new Size(width - 32, 58));
+
+        LayoutHelper.FlowButtons(16, 226, 6, 110, actionButtons);
+        closeButton.Width = LayoutHelper.ButtonWidth(closeButton, 80);
+        closeButton.Location = new Point(width - 16 - closeButton.Width, 278);
 
         updateButton.Click += async (_, _) => await UpdateFirmwareAsync();
         browseFirmwareButton.Click += (_, _) => BrowseFirmwareFile();

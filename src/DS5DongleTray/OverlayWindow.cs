@@ -10,6 +10,11 @@ internal sealed class OverlayWindow : Form
     private const int WsExToolWindow = 0x00000080;
     private const int WsExTransparent = 0x00000020;
     private const int WsExNoActivate = 0x08000000;
+    private const int DefaultWidth = 320;
+    private const int MaxWidth = 480;
+    private readonly Font reasonFont = new("Segoe UI", 9f, FontStyle.Regular);
+    private readonly Font primaryFont = new("Segoe UI", 21f, FontStyle.Bold);
+    private readonly Font secondaryFont = new("Segoe UI", 10f, FontStyle.Regular);
     private readonly System.Windows.Forms.Timer hideTimer;
     private string reason = AppStrings.OverlayReasonBattery;
     private string primaryText = "DS5Dongle";
@@ -24,7 +29,7 @@ internal sealed class OverlayWindow : Form
         ShowInTaskbar = false;
         StartPosition = FormStartPosition.Manual;
         TopMost = true;
-        Size = new Size(320, 96);
+        Size = new Size(DefaultWidth, 96);
         BackColor = Color.Black;
         Opacity = 0.92;
         DoubleBuffered = true;
@@ -53,6 +58,7 @@ internal sealed class OverlayWindow : Form
         lowBattery = isLowBattery;
         primaryText = percent.HasValue ? $"{percent.Value}%" : AppStrings.Unknown;
         secondaryText = BuildSecondaryText(snapshot);
+        Width = RequiredWidth();
 
         PositionWindow();
         hideTimer.Stop();
@@ -82,23 +88,40 @@ internal sealed class OverlayWindow : Form
 
         DrawBatteryIcon(e.Graphics, new Rectangle(22, 28, 56, 32));
 
-        using var reasonFont = new Font("Segoe UI", 9f, FontStyle.Regular);
-        using var primaryFont = new Font("Segoe UI", 21f, FontStyle.Bold);
-        using var secondaryFont = new Font("Segoe UI", 10f, FontStyle.Regular);
         using var mutedBrush = new SolidBrush(Color.FromArgb(190, 235, 238, 242));
         using var textBrush = new SolidBrush(Color.White);
 
         e.Graphics.DrawString(reason, reasonFont, mutedBrush, new PointF(96, 15));
         e.Graphics.DrawString(primaryText, primaryFont, textBrush, new PointF(94, 31));
-        var primaryWidth = e.Graphics.MeasureString(primaryText, primaryFont).Width;
-        var secondaryX = Math.Max(168f, 94f + primaryWidth + 4f);
+        var secondaryX = SecondaryTextX();
         e.Graphics.DrawString(secondaryText, secondaryFont, mutedBrush, new RectangleF(secondaryX, 46, Math.Max(40f, Width - secondaryX - 10f), 40));
+    }
+
+    /// <summary>Left edge of the state text: after the percentage (or the localized "Unknown"), at least x = 168.</summary>
+    private float SecondaryTextX()
+    {
+        return Math.Max(168f, 94f + TextRenderer.MeasureText(primaryText, primaryFont).Width + 6f);
+    }
+
+    /// <summary>
+    /// The default 320 px, or wider (up to 480 px) when a localized reason or state text would not fit,
+    /// e.g. Russian "Неизвестно" followed by "DS5Dongle не подключён". The state text may use two lines.
+    /// </summary>
+    private int RequiredWidth()
+    {
+        var reasonNeed = 96 + TextRenderer.MeasureText(reason, reasonFont).Width + 14;
+        var secondaryWidth = TextRenderer.MeasureText(secondaryText, secondaryFont).Width;
+        var secondaryNeed = (int)Math.Ceiling(SecondaryTextX()) + Math.Min(secondaryWidth, secondaryWidth / 2 + 32) + 12;
+        return Math.Clamp(Math.Max(reasonNeed, secondaryNeed), DefaultWidth, MaxWidth);
     }
 
     protected override void Dispose(bool disposing)
     {
         if (disposing)
         {
+            reasonFont.Dispose();
+            primaryFont.Dispose();
+            secondaryFont.Dispose();
             hideTimer.Dispose();
         }
 
